@@ -1735,22 +1735,25 @@ function dbg(text) {
 
   function _HCPBreathStart(target) {
       if (window.hcpBreath) window.hcpBreath.stop();
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
       var name = UTF8ToString(target);
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {SendMessage(name,"OnBrowserMicError","unsupported");return;}
       var state = { dead:false, stream:null, context:null, frame:0 };
       state.stop = function() {
         if(state.dead)return; state.dead=true; cancelAnimationFrame(state.frame); SendMessage(name,"OnBrowserMicReady","0");
         if(state.stream) state.stream.getTracks().forEach(function(t){t.stop();});
         if(state.context) state.context.close().catch(function(){});
         document.removeEventListener('visibilitychange',state.visibility);
+        document.removeEventListener('pointerdown',state.resume);
         window.removeEventListener('pagehide',state.stop);
       };
       state.visibility=function(){ if(document.hidden){state.hot=0;} else if(state.context)state.context.resume().catch(function(){}); };
       window.hcpBreath=state;
       var Audio = window.AudioContext || window.webkitAudioContext;
-      if(!Audio)return;
+      if(!Audio){SendMessage(name,"OnBrowserMicError","unsupported");return;}
       state.context=new Audio();
       state.context.resume().catch(function(){});
+      state.resume=function(){if(!state.dead&&state.context.state!=="running")state.context.resume().catch(function(){});};
+      document.addEventListener('pointerdown',state.resume);
       document.addEventListener('visibilitychange',state.visibility);
       window.addEventListener('pagehide',state.stop);
       navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}}).then(function(stream){
@@ -1758,9 +1761,10 @@ function dbg(text) {
         state.stream=stream;
         var analyser=state.context.createAnalyser(); analyser.fftSize=1024;
         state.context.createMediaStreamSource(stream).connect(analyser);
-        var samples=new Float32Array(analyser.fftSize), base=.02, last=performance.now(), next=last+500;
+        var samples=new Float32Array(analyser.fftSize), base=.001, last=performance.now(), next=last+150;
         state.hot=0;
         var wasReady=false, levelTime=0;
+        if(state.context.state!=="running")SendMessage(name,"OnBrowserMicReady","0");
         function tick(now){
           if(state.dead)return;
           var dt=Math.min((now-last)/1000,.05); last=now;
@@ -1770,16 +1774,17 @@ function dbg(text) {
             analyser.getFloatTimeDomainData(samples);
             var sum=0; for(var i=0;i<samples.length;i++)sum+=samples[i]*samples[i];
             var rms=Math.sqrt(sum/samples.length);
-            if(now-levelTime>=50){levelTime=now;SendMessage(name,"OnBrowserMicLevel",String(Math.min(1,rms/Math.max(.045,base*3))));}
-            if(rms>Math.max(.045,base*3)){
+            var threshold=Math.max(.0014,Math.min(.006,base*1.25));
+            if(now-levelTime>=50){levelTime=now;SendMessage(name,"OnBrowserMicLevel",String(Math.min(1,rms/threshold)));}
+            if(rms>threshold){
               state.hot+=dt;
-              if(state.hot>=.12 && now>=next){state.hot=0;next=now+900;SendMessage(name,'OnBrowserBreath','');}
+              if(state.hot>=.04 && now>=next){state.hot=0;next=now+450;SendMessage(name,'OnBrowserBreath','');}
             }else{state.hot=0;base+=(rms-base)*Math.min(1,dt*.8);}
           }
           state.frame=requestAnimationFrame(tick);
         }
         state.frame=requestAnimationFrame(tick);
-      }).catch(function(){state.stop();});
+      }).catch(function(){state.stop();SendMessage(name,"OnBrowserMicError","denied");});
     }
 
   function _HCPBreathStop(){if(window.hcpBreath){window.hcpBreath.stop();window.hcpBreath=null;}}
@@ -17393,6 +17398,8 @@ var dynCall_vifii = Module["dynCall_vifii"] = createExportWrapper("dynCall_vifii
 var dynCall_viiiffii = Module["dynCall_viiiffii"] = createExportWrapper("dynCall_viiiffii");
 /** @type {function(...*):?} */
 var dynCall_viiifii = Module["dynCall_viiifii"] = createExportWrapper("dynCall_viiifii");
+/** @type {function(...*):?} */
+var dynCall_iiiiiffi = Module["dynCall_iiiiiffi"] = createExportWrapper("dynCall_iiiiiffi");
 /** @type {function(...*):?} */
 var dynCall_fdi = Module["dynCall_fdi"] = createExportWrapper("dynCall_fdi");
 /** @type {function(...*):?} */
