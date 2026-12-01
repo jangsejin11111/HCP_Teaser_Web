@@ -19,6 +19,7 @@
     #unity-progress-bar-empty { width: 100%; height: 2px; background: #30302d; }
     #unity-progress-bar-full { width: 0%; height: 100%; background: #ffffff; transition: width .2s linear; }
     #loading-status { min-height: 40px; margin-top: 18px; color: #ffffff; font: 12px/1.8 sans-serif; letter-spacing: .04em; }
+    #loading-status:empty { display: none; }
     #unity-warning { position: fixed; z-index: 20; top: 16px; left: 5%; width: 90%; color: #eee; font: 13px/1.6 sans-serif; }
     .unity-mobile { width: 100%; height: 100%; }
     .unity-mobile #unity-canvas { width: 100%; height: 100%; }
@@ -35,7 +36,7 @@
     <div class="loading-content">
       <h1>복제인간 시</h1>
       <div id="unity-progress-bar-empty" aria-hidden="true"><div id="unity-progress-bar-full"></div></div>
-      <div id="loading-status" role="status" aria-live="polite">불러오는 중…</div>
+      <div id="loading-status" role="status" aria-live="polite"></div>
     </div>
   </div>
   <div id="unity-warning" role="alert"></div>
@@ -55,7 +56,7 @@
       else console.warn(message);
     }
     var buildUrl = "Build";
-    var loaderUrl = buildUrl + "/WebDeveloperLatest.loader.js?v=d9e8a7aa03f187dd";
+    var loaderUrl = buildUrl + "/WebDeveloperLatest.loader.js?v=591a65aa2c4d2cf3";
     var config = {
       arguments: [],
       dataUrl: buildUrl + "/WebDeveloperLatest.data",
@@ -77,21 +78,21 @@
     script.src = loaderUrl;
     script.onerror = () => showLoadError("Loader download failed");
     script.onload = async () => {
-        const manifest = {"dataUrl": [{"url": "Build/WebDeveloperLatest.data.part0?v=d338f6326e4f87f3", "bytes": 67108864}, {"url": "Build/WebDeveloperLatest.data.part1?v=850be941173f66ca", "bytes": 67108864}, {"url": "Build/WebDeveloperLatest.data.part2?v=7c83805a5f442461", "bytes": 14734104}], "frameworkUrl": [{"url": "Build/WebDeveloperLatest.framework.js?v=8121209783c22aea", "bytes": 803320}], "codeUrl": [{"url": "Build/WebDeveloperLatest.wasm?v=f87e6a784569f064", "bytes": 45275286}]};
+        const manifest = {"dataUrl": [{"url": "Build/WebDeveloperLatest.data.part0?v=c0d79eace5814130", "bytes": 67108864}, {"url": "Build/WebDeveloperLatest.data.part1?v=3e59dbd6e370f84e", "bytes": 67108864}, {"url": "Build/WebDeveloperLatest.data.part2?v=0f3fa1bd658bcc94", "bytes": 7590693}], "frameworkUrl": [{"url": "Build/WebDeveloperLatest.framework.js?v=e079f799189c6d7d", "bytes": 805558}], "codeUrl": [{"url": "Build/WebDeveloperLatest.wasm?v=d66da65447a0dcc8", "bytes": 45800055}]};
         const total = Object.values(manifest).flat().reduce((n,p)=>n+p.bytes,0);
         let received = 0;
         const blobs = [];
         const loading = document.querySelector('#unity-loading-bar');
         const bar = document.querySelector('#unity-progress-bar-full');
         const status = document.querySelector('#loading-status') || document.createElement('div');
+        status.textContent='';
         status.setAttribute('role','status'); status.setAttribute('aria-live','polite');
         if(!status.isConnected){
           status.style.cssText='color:white;text-align:center;width:280px;margin:14px 0 0 -63px;font:14px sans-serif;line-height:1.6';
           loading.appendChild(status);
         }
-        const mb = n => (n/1000000).toFixed(1);
         let lastDraw=0;
-        function draw(){const now=performance.now();if(received<total && now-lastDraw<100)return;lastDraw=now;const p=Math.min(100,Math.floor(received/total*100));bar.style.width=(p*.9)+'%';status.textContent='다운로드 '+p+'% · '+mb(received)+' / '+mb(total)+' MB';}
+        function draw(){const now=performance.now();if(received<total && now-lastDraw<100)return;lastDraw=now;const p=Math.min(100,Math.floor(received/total*100));bar.style.width=(p*.9)+'%';}
         draw();
         function failed(error){status.textContent='불러오지 못했습니다. 네트워크를 확인해 주세요.';const retry=document.createElement('button');retry.textContent='다시 시도';retry.onclick=()=>location.reload();status.appendChild(document.createElement('br'));status.appendChild(retry);console.error(error);}
         async function download(part){
@@ -108,12 +109,10 @@
             const type=key==="codeUrl" && /\.wasm(?:\.part\d+)?(?:\?|$)/.test(parts[0].url) ? "application/wasm" : "application/octet-stream";
             const url=URL.createObjectURL(new Blob(data,{type}));blobs.push(url);config[key]=url;
           }));
-          status.textContent='다운로드 완료 · 게임 준비 중…';
         } catch(error){failed(error);return;}
 
       createUnityInstance(canvas, config, (progress) => {
         document.querySelector("#unity-progress-bar-full").style.width = (90 + 10 * progress) + "%";
-        document.querySelector("#loading-status").textContent = progress >= .9 ? "시작 준비 중…" : "불러오는 중 · " + Math.floor(progress * 100) + "%";
       }).then((unityInstance) => {
         blobs.forEach(url=>URL.revokeObjectURL(url)); document.querySelector("#unity-loading-bar").style.display = "none";
         document.querySelector("#unity-fullscreen-button").onclick = () => unityInstance.SetFullscreen(1);
