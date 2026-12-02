@@ -89,18 +89,22 @@
       next: "다음 문장",
       duplicate: "복제",
       "rice-walk": "마네킹까지 걷기",
-      "rice-dialogue": "다음 대사"
+      "rice-dialogue": "다음 대사",
+      "rice-closing": "다음 문장"
     };
     const riceCues = {
-      // C1-01 + C1-02, C1-03c and C1-06 in the 2026-12-03 cue sheet.
+      // 2026-12-03 cue sheet: C1-01 + C1-02, C1-03c, C1-06, C1-17, C1-19a.
       "rice-walk": "1장, 계단식 논에서. 하얀 바탕 위로 작은 글자들이 줄지어 쌓여, 층층이 논두렁을 이룹니다. 그 사이 좁은 길에 검은 두건을 쓴 작은 사람이 서 있습니다. 나입니다.",
       "rice-arrival": "마네킹 앞에 도착했습니다. 새와 호흡이 이어집니다.",
-      "rice-night": "하늘이 어두워지고 밤이 됩니다. 논 한가운데 마네킹 하나가 서 있습니다."
+      "rice-night": "하늘이 어두워지고 밤이 됩니다. 논 한가운데 마네킹 하나가 서 있습니다.",
+      "rice-fall": "마네킹이 논길 위로 쓰러집니다.",
+      "rice-swarm": "새 떼가 몰려와 화면을 뒤덮습니다."
     };
     let openingState;
     let player;
     let announcedLine = 0;
     let focusedRiceLine = 0;
+    let introducedRiceClosing = false;
     const announcedRiceCues = new Set();
     const openingAccess = window.HCPOpeningAccessibility = {
       enabled: false,
@@ -127,7 +131,11 @@
       const line = document.createElement("div");
       line.tabIndex = 0;
       line.setAttribute("role", "group");
-      line.setAttribute("aria-label", state.phrase);
+      if (state.step === "rice-closing" && !introducedRiceClosing) {
+        // C1-18 shares the first closing line's focus so its cue and the line play in order.
+        line.setAttribute("aria-label", "쓰러진 마네킹의 눈이 깜박입니다. " + state.phrase);
+        introducedRiceClosing = true;
+      } else line.setAttribute("aria-label", state.phrase);
       openingDialogue.replaceChildren(line);
       line.focus({ preventScroll: true });
       openingStatus.textContent = "";
@@ -138,7 +146,7 @@
         unityFooter.hidden = false;
         canvas.removeAttribute("aria-hidden");
         canvas.focus({ preventScroll: true });
-        openingStatus.textContent = "1장 화면 읽기 시범 구간이 끝났습니다.";
+        openingStatus.textContent = "1장이 끝났습니다. 2장 묘지산에 도착했습니다.";
         return;
       }
       const cue = riceCues[state.step];
@@ -146,7 +154,7 @@
         announcedRiceCues.add(state.step);
         openingStatus.textContent = cue;
       }
-      const riceDialogue = state.step === "rice-dialogue" || state.step === "rice-choices";
+      const riceDialogue = state.step === "rice-dialogue" || state.step === "rice-choices" || state.step === "rice-closing";
       const initial = openingControls.hidden;
       if (riceDialogue) {
         openingControls.hidden = false;
@@ -191,7 +199,7 @@
       else console.warn(message);
     }
     var buildUrl = "Build";
-    var loaderUrl = buildUrl + "/WebAccessibility.loader.js?v=1c4ca2227659c7b0";
+    var loaderUrl = buildUrl + "/WebAccessibility.loader.js?v=a01ca98d0d153a8c";
     var config = {
       arguments: [],
       dataUrl: buildUrl + "/WebAccessibility.data.unityweb",
@@ -213,7 +221,7 @@
     script.src = loaderUrl;
     script.onerror = () => showLoadError("Loader download failed");
     script.onload = async () => {
-        const manifest = {"dataUrl": [{"url": "Build/WebAccessibility.data.unityweb?v=28423523447a95bb", "bytes": 66064954}], "frameworkUrl": [{"url": "Build/WebAccessibility.framework.js.unityweb?v=5abf4eb9c28a36d2", "bytes": 76585}], "codeUrl": [{"url": "Build/WebAccessibility.wasm.unityweb?v=57d2d9a2d4c189e1", "bytes": 6089708}]};
+        const manifest = {"dataUrl": [{"url": "Build/WebAccessibility.data.unityweb?v=2b684a0cf7fa4325", "bytes": 66065428}], "frameworkUrl": [{"url": "Build/WebAccessibility.framework.js.unityweb?v=5abf4eb9c28a36d2", "bytes": 76585}], "codeUrl": [{"url": "Build/WebAccessibility.wasm.unityweb?v=bb983d56c273396c", "bytes": 6069457}]};
         const total = Object.values(manifest).flat().reduce((n,p)=>n+p.bytes,0);
         let received = 0;
         const blobs = [];
