@@ -56,7 +56,7 @@
       else console.warn(message);
     }
     var buildUrl = "Build";
-    var loaderUrl = buildUrl + "/WebDeveloperLatest.loader.js?v=9155cdd8679dc236";
+    var loaderUrl = buildUrl + "/WebDeveloperLatest.loader.js?v=755e673484df2ed9";
     var config = {
       arguments: [],
       dataUrl: buildUrl + "/WebDeveloperLatest.data",
@@ -78,7 +78,7 @@
     script.src = loaderUrl;
     script.onerror = () => showLoadError("Loader download failed");
     script.onload = async () => {
-        const manifest = {"dataUrl": [{"url": "Build/WebDeveloperLatest.data.part0?v=85d82ee85ada44d3", "bytes": 67108864}, {"url": "Build/WebDeveloperLatest.data.part1?v=3653bb04af94a148", "bytes": 67108864}, {"url": "Build/WebDeveloperLatest.data.part2?v=0fa75935693be285", "bytes": 15339512}], "frameworkUrl": [{"url": "Build/WebDeveloperLatest.framework.js?v=d9f4b99b49057668", "bytes": 816111}], "codeUrl": [{"url": "Build/WebDeveloperLatest.wasm?v=efba96814fd3c6b3", "bytes": 46397310}]};
+        const manifest = {"dataUrl": [{"url": "Build/WebDeveloperLatest.data.part0?v=00cec8d434a228fd", "bytes": 67108864}, {"url": "Build/WebDeveloperLatest.data.part1?v=91a7a8ca21f178bd", "bytes": 67108864}, {"url": "Build/WebDeveloperLatest.data.part2?v=5a1f53f5d0ec00a0", "bytes": 16089615}], "frameworkUrl": [{"url": "Build/WebDeveloperLatest.framework.js?v=e6c8e0e2c15da62f", "bytes": 805686}], "codeUrl": [{"url": "Build/WebDeveloperLatest.wasm?v=77585a958629ef8d", "bytes": 45789243}]};
         const total = Object.values(manifest).flat().reduce((n,p)=>n+p.bytes,0);
         let received = 0;
         const blobs = [];
