@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#080808">
+  <title>복제인간 시</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; width: 100%; height: 100%; background: #080808; color: #eae8e1; }
+    #unity-container { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+    #unity-canvas { display: block; background: #080808; }
+    #unity-footer { height: 36px; display: flex; align-items: center; justify-content: flex-end; }
+    #unity-fullscreen-button, .retry { color: #bbb9b2; background: transparent; border: 1px solid #555; padding: 6px 12px; cursor: pointer; }
+    button:focus-visible { outline: 2px solid #eae8e1; outline-offset: 4px; }
+    #unity-loading-bar { position: fixed; inset: 0; z-index: 10; background: #080808; }
+    .loading-content { position: absolute; left: 50%; top: 48%; transform: translate(-50%, -50%); width: min(80vw, 340px); text-align: center; }
+    h1 { margin: 0 0 42px; color: #ffffff; font: 400 18px/1.7 "Courier New", Courier, monospace; letter-spacing: .08em; white-space: nowrap; }
+    #unity-progress-bar-empty { width: 100%; height: 2px; background: #30302d; }
+    #unity-progress-bar-full { width: 0%; height: 100%; background: #ffffff; transition: width .2s linear; }
+    #loading-status { min-height: 40px; margin-top: 18px; color: #ffffff; font: 12px/1.8 sans-serif; letter-spacing: .04em; }
+    #loading-status:empty { display: none; }
+    #unity-warning { position: fixed; z-index: 20; top: 16px; left: 5%; width: 90%; color: #eee; font: 13px/1.6 sans-serif; }
+    .unity-mobile { width: 100%; height: 100%; }
+    .unity-mobile #unity-canvas { width: 100%; height: 100%; }
+    .unity-mobile #unity-footer { display: none; }
+    [hidden] { display: none !important; }
+    #launch-options, #opening-accessibility { font: 16px/1.5 system-ui, sans-serif; }
+    #launch-options { position: fixed; inset: 0; z-index: 12; display: grid; place-items: center; overflow: auto; padding: 24px; background: #080808; }
+    .launch-content { display: grid; gap: 12px; width: min(100%, 350px); }
+    .launch-content h1 { margin: 0 0 8px; }
+    .launch-content nav { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+    .launch-content a { display: inline-flex; align-items: center; min-height: 44px; color: inherit; }
+    #launch-options button, #opening-accessibility button { min-height: 44px; padding: 9px 14px; border: 1px solid #c9c5bc; border-radius: 0; background: #151515; color: #fff; font: inherit; cursor: pointer; }
+    #opening-accessibility { position: fixed; z-index: 5; inset: auto 0 0; max-width: 480px; max-height: 50dvh; margin-inline: auto; overflow: auto; background: #161616; border-top: 1px solid #777; padding: 10px 16px max(12px, env(safe-area-inset-bottom)); }
+    #opening-accessibility h2 { margin: 0; font-size: 16px; }
+    #opening-status { margin: 4px 0 8px; overflow-wrap: anywhere; }
+    #opening-action[aria-disabled="true"] { opacity: .7; cursor: default; }
+    @media (prefers-reduced-motion: reduce) { #unity-progress-bar-full { transition: none; } }
+  </style>
+</head>
+<body>
+  <main id="launch-options" aria-labelledby="launch-title">
+    <div class="launch-content">
+      <h1 id="launch-title">복제인간 시</h1>
+      <button id="launch-accessible" type="button">VoiceOver로 시작</button>
+      <button id="launch-standard" type="button">일반 시작</button>
+      <nav aria-label="공연 정보와 예매"><a href="https://fituptheatre.kr/">공연 정보</a> <a href="https://fituptheatre.kr/clonepoem/booking/">일반 예매</a></nav>
+    </div>
+  </main>
+  <div id="unity-container" inert>
+    <canvas id="unity-canvas" width="960" height="600" tabindex="-1" aria-label="복제인간 시 게임"></canvas>
+    <div id="unity-footer"><button id="unity-fullscreen-button" type="button">전체 화면</button></div>
+  </div>
+  <section id="opening-accessibility" aria-labelledby="opening-title" hidden>
+    <h2 id="opening-title">화면 읽기 테스트</h2>
+    <p id="opening-status" role="status" aria-atomic="true"></p>
+    <button id="opening-action" type="button"></button>
+  </section>
+  <div id="unity-loading-bar" hidden>
+    <div class="loading-content">
+      <h1 id="loading-title" tabindex="-1" aria-label="복제인간 시 불러오는 중">loading ...</h1>
+      <div id="unity-progress-bar-empty" aria-hidden="true"><div id="unity-progress-bar-full"></div></div>
+      <div id="loading-status" role="status" aria-live="polite"></div>
+    </div>
+  </div>
+  <div id="unity-warning" role="alert"></div>
+  <script>
+    var canvas = document.querySelector("#unity-canvas");
+    const launchOptions = document.querySelector("#launch-options");
+    const unityContainer = document.querySelector("#unity-container");
+    const loadingBar = document.querySelector("#unity-loading-bar");
+    const openingPanel = document.querySelector("#opening-accessibility");
+    const openingStatus = document.querySelector("#opening-status");
+    const openingAction = document.querySelector("#opening-action");
+    const openingLabels = {
+      breath: "마이크 없이 시작",
+      next: "다음 문장",
+      duplicate: "복제",
+      wait: "잠시 기다려 주세요",
+      complete: "화면 읽기 테스트 닫기"
+    };
+    const openingMessages = {
+      breath: "버튼을 누르면 숨을 불어넣는 조작을 대신할 수 있습니다.",
+      choice: "프롤로그 시작 선택입니다.",
+      wait: "다음 장면을 준비하고 있습니다.",
+      next: "프롤로그입니다.",
+      complete: "프롤로그 화면 읽기 테스트가 끝났습니다."
+    };
+    let openingState;
+    let player;
+    const openingAccess = window.HCPOpeningAccessibility = {
+      enabled: false,
+      publish(state) {
+        openingState = state;
+        if (player) renderOpening(state);
+      }
+    };
+    function renderOpening(state) {
+      const initial = openingPanel.hidden;
+      openingPanel.hidden = false;
+      const label = state.step === "choice" ? state.choice : openingLabels[state.step];
+      if (openingAction.textContent !== label) openingAction.textContent = label;
+      openingAction.setAttribute("aria-disabled", String(state.step === "wait"));
+      const message = state.step === "next" || state.step === "duplicate"
+        ? state.phrase || openingMessages.next
+        : openingMessages[state.step];
+      if (openingStatus.textContent !== message) openingStatus.textContent = message;
+      if (initial) openingAction.focus();
+    }
+    openingAction.addEventListener("click", () => {
+      if (!player || !openingState || openingState.step === "wait") return;
+      if (openingState.step === "complete") {
+        openingPanel.hidden = true;
+        unityContainer.inert = false;
+        canvas.focus();
+        return;
+      }
+      player.SendMessage(openingState.target, "RunAccessibleOpeningAction", openingState.step);
+    });
+    function showLoadError(message) {
+      console.error(message);
+      var status = document.querySelector("#loading-status");
+      status.textContent = "불러오지 못했습니다. 다시 시도해 주세요.";
+      var retry = document.createElement("button");
+      retry.className = "retry"; retry.textContent = "다시 시도";
+      retry.onclick = () => location.reload();
+      status.append(document.createElement("br"), retry);
+    }
+    function unityShowBanner(message, type) {
+      if (type === "error") showLoadError(message);
+      else console.warn(message);
+    }
+    var buildUrl = "Build";
+    var loaderUrl = buildUrl + "/WebAccessibility.loader.js?v=75e450c950bc8d43";
+    var config = {
+      arguments: [],
+      dataUrl: buildUrl + "/WebAccessibility.data.unityweb",
+      frameworkUrl: buildUrl + "/WebAccessibility.framework.js.unityweb",
+      codeUrl: buildUrl + "/WebAccessibility.wasm.unityweb",
+      streamingAssetsUrl: "StreamingAssets",
+      companyName: "DefaultCompany",
+      productName: "HCP_Teaser",
+      productVersion: "0.1.0",
+      showBanner: unityShowBanner
+    };
+    if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)) {
+      document.querySelector("#unity-container").className = "unity-mobile";
+    } else {
+      canvas.style.width = "min(960px, 100vw)";
+      canvas.style.height = "min(600px, calc(100dvh - 36px))";
+    }
+    var script = document.createElement("script");
+    script.src = loaderUrl;
+    script.onerror = () => showLoadError("Loader download failed");
+    script.onload = async () => {
+        const manifest = {"dataUrl": [{"url": "Build/WebAccessibility.data.unityweb?v=df37ae2a3d5b5115", "bytes": 66064871}], "frameworkUrl": [{"url": "Build/WebAccessibility.framework.js.unityweb?v=5abf4eb9c28a36d2", "bytes": 76585}], "codeUrl": [{"url": "Build/WebAccessibility.wasm.unityweb?v=fb589b3aaac8725a", "bytes": 6077337}]};
+        const total = Object.values(manifest).flat().reduce((n,p)=>n+p.bytes,0);
+        let received = 0;
+        const blobs = [];
+        const loading = document.querySelector('#unity-loading-bar');
+        const bar = document.querySelector('#unity-progress-bar-full');
+        const status = document.querySelector('#loading-status') || document.createElement('div');
+        status.textContent='';
+        status.setAttribute('role','status'); status.setAttribute('aria-live','polite');
+        if(!status.isConnected){
+          status.style.cssText='color:white;text-align:center;width:280px;margin:14px 0 0 -63px;font:14px sans-serif;line-height:1.6';
+          loading.appendChild(status);
+        }
+        let lastDraw=0;
+        function draw(){const now=performance.now();if(received<total && now-lastDraw<100)return;lastDraw=now;const p=Math.min(100,Math.floor(received/total*100));bar.style.width=(p*.9)+'%';}
+        draw();
+        function failed(error){status.textContent='불러오지 못했습니다. 네트워크를 확인해 주세요.';const retry=document.createElement('button');retry.textContent='다시 시도';retry.onclick=()=>location.reload();status.appendChild(document.createElement('br'));status.appendChild(retry);console.error(error);}
+        async function download(part){
+          const response=await fetch(part.url);
+          if(!response.ok)throw new Error('Download HTTP '+response.status);
+          if(!response.body){const data=await response.arrayBuffer();received+=data.byteLength;draw();return data;}
+          const reader=response.body.getReader();const buffers=[];
+          for(;;){const {done,value}=await reader.read();if(done)break;buffers.push(value);received+=value.byteLength;draw();}
+          return new Blob(buffers);
+        }
+        try {
+          await Promise.all(Object.entries(manifest).map(async ([key,parts])=>{
+            const data=await Promise.all(parts.map(download));
+            const type=key==="codeUrl" && /\.wasm(?:\.part\d+)?(?:\?|$)/.test(parts[0].url) ? "application/wasm" : "application/octet-stream";
+            const url=URL.createObjectURL(new Blob(data,{type}));blobs.push(url);config[key]=url;
+          }));
+        } catch(error){failed(error);return;}
+
+      createUnityInstance(canvas, config, (progress) => {
+        document.querySelector("#unity-progress-bar-full").style.width = (90 + 10 * progress) + "%";
+      }).then((unityInstance) => {
+        blobs.forEach(url=>URL.revokeObjectURL(url)); document.querySelector("#unity-loading-bar").style.display = "none";
+        document.querySelector("#unity-fullscreen-button").onclick = () => unityInstance.SetFullscreen(1);
+        player = unityInstance;
+        if (openingAccess.enabled && openingState) renderOpening(openingState);
+        if (!openingAccess.enabled) unityContainer.inert = false;
+      }).catch(showLoadError);
+    };
+    function launch(accessible) {
+      openingAccess.enabled = accessible;
+      launchOptions.hidden = true;
+      loadingBar.hidden = false;
+      document.querySelector("#loading-title").focus();
+      document.body.appendChild(script);
+    }
+    document.querySelector("#launch-accessible").addEventListener("click", () => launch(true));
+    document.querySelector("#launch-standard").addEventListener("click", () => launch(false));
+  </script>
+</body>
+</html>
