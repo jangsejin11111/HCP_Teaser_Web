@@ -9,6 +9,7 @@
     * { box-sizing: border-box; }
     html, body { margin: 0; width: 100%; height: 100%; background: #080808; color: #eae8e1; }
     #unity-container { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+    #unity-playfield { position: relative; }
     #unity-canvas { display: block; background: #080808; }
     #unity-footer { height: 36px; display: flex; align-items: center; justify-content: flex-end; }
     #unity-fullscreen-button, .retry { color: #bbb9b2; background: transparent; border: 1px solid #555; padding: 6px 12px; cursor: pointer; }
@@ -22,20 +23,21 @@
     #loading-status:empty { display: none; }
     #unity-warning { position: fixed; z-index: 20; top: 16px; left: 5%; width: 90%; color: #eee; font: 13px/1.6 sans-serif; }
     .unity-mobile { width: 100%; height: 100%; }
-    .unity-mobile #unity-canvas { width: 100%; height: 100%; }
+    .unity-mobile #unity-playfield, .unity-mobile #unity-canvas { width: 100%; height: 100%; }
     .unity-mobile #unity-footer { display: none; }
     [hidden] { display: none !important; }
-    #launch-options, #opening-accessibility { font: 16px/1.5 system-ui, sans-serif; }
+    #launch-options { font: 16px/1.5 system-ui, sans-serif; }
     #launch-options { position: fixed; inset: 0; z-index: 12; display: grid; place-items: center; overflow: auto; padding: 24px; background: #080808; }
     .launch-content { display: grid; gap: 12px; width: min(100%, 350px); }
     .launch-content h1 { margin: 0 0 8px; }
     .launch-content nav { display: flex; flex-wrap: wrap; gap: 8px 16px; }
     .launch-content a { display: inline-flex; align-items: center; min-height: 44px; color: inherit; }
-    #launch-options button, #opening-accessibility button { min-height: 44px; padding: 9px 14px; border: 1px solid #c9c5bc; border-radius: 0; background: #151515; color: #fff; font: inherit; cursor: pointer; }
-    #opening-accessibility { position: fixed; z-index: 5; inset: auto 0 0; max-width: 480px; max-height: 50dvh; margin-inline: auto; overflow: auto; background: #161616; border-top: 1px solid #777; padding: 10px 16px max(12px, env(safe-area-inset-bottom)); }
-    #opening-accessibility h2 { margin: 0; font-size: 16px; }
-    #opening-status { margin: 4px 0 8px; overflow-wrap: anywhere; }
-    #opening-action[aria-disabled="true"] { opacity: .7; cursor: default; }
+    #launch-options button { min-height: 44px; padding: 9px 14px; border: 1px solid #c9c5bc; border-radius: 0; background: #151515; color: #fff; font: inherit; cursor: pointer; }
+    #opening-controls { position: absolute; inset: 0; pointer-events: none; }
+    .opening-hit { position: absolute; transform: translate(-50%, -50%); min-width: 44px; min-height: 44px; appearance: none; padding: 0; border: 0; background: transparent; pointer-events: auto; cursor: pointer; }
+    .opening-hit:focus-visible { outline: 2px solid white; outline-offset: 2px; box-shadow: 0 0 0 6px black; }
+    .opening-hit[aria-disabled="true"] { pointer-events: none; outline: none; box-shadow: none; }
+    #opening-status { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
     @media (prefers-reduced-motion: reduce) { #unity-progress-bar-full { transition: none; } }
   </style>
 </head>
@@ -49,14 +51,16 @@
     </div>
   </main>
   <div id="unity-container" inert>
-    <canvas id="unity-canvas" width="960" height="600" tabindex="-1" aria-label="복제인간 시 게임"></canvas>
+    <div id="unity-playfield">
+      <canvas id="unity-canvas" width="960" height="600" tabindex="-1" aria-label="복제인간 시 게임"></canvas>
+      <div id="opening-controls" hidden>
+        <button id="opening-booking" class="opening-hit" type="button" hidden></button>
+        <button id="opening-action" class="opening-hit" type="button"></button>
+      </div>
+    </div>
     <div id="unity-footer"><button id="unity-fullscreen-button" type="button">전체 화면</button></div>
   </div>
-  <section id="opening-accessibility" aria-labelledby="opening-title" hidden>
-    <h2 id="opening-title">화면 읽기 테스트</h2>
-    <p id="opening-status" role="status" aria-atomic="true"></p>
-    <button id="opening-action" type="button"></button>
-  </section>
+  <div id="opening-status" role="status" aria-live="polite" aria-atomic="true"></div>
   <div id="unity-loading-bar" hidden>
     <div class="loading-content">
       <h1 id="loading-title" tabindex="-1" aria-label="복제인간 시 불러오는 중">loading ...</h1>
@@ -70,25 +74,19 @@
     const launchOptions = document.querySelector("#launch-options");
     const unityContainer = document.querySelector("#unity-container");
     const loadingBar = document.querySelector("#unity-loading-bar");
-    const openingPanel = document.querySelector("#opening-accessibility");
+    const unityFooter = document.querySelector("#unity-footer");
+    const openingControls = document.querySelector("#opening-controls");
     const openingStatus = document.querySelector("#opening-status");
     const openingAction = document.querySelector("#opening-action");
+    const openingBooking = document.querySelector("#opening-booking");
     const openingLabels = {
       breath: "마이크 없이 시작",
       next: "다음 문장",
-      duplicate: "복제",
-      wait: "잠시 기다려 주세요",
-      complete: "화면 읽기 테스트 닫기"
-    };
-    const openingMessages = {
-      breath: "버튼을 누르면 숨을 불어넣는 조작을 대신할 수 있습니다.",
-      choice: "프롤로그 시작 선택입니다.",
-      wait: "다음 장면을 준비하고 있습니다.",
-      next: "프롤로그입니다.",
-      complete: "프롤로그 화면 읽기 테스트가 끝났습니다."
+      duplicate: "복제"
     };
     let openingState;
     let player;
+    let announcedLine = 0;
     const openingAccess = window.HCPOpeningAccessibility = {
       enabled: false,
       publish(state) {
@@ -96,28 +94,46 @@
         if (player) renderOpening(state);
       }
     };
-    function renderOpening(state) {
-      const initial = openingPanel.hidden;
-      openingPanel.hidden = false;
-      const label = state.step === "choice" ? state.choice : openingLabels[state.step];
-      if (openingAction.textContent !== label) openingAction.textContent = label;
-      openingAction.setAttribute("aria-disabled", String(state.step === "wait"));
-      const message = state.step === "next" || state.step === "duplicate"
-        ? state.phrase || openingMessages.next
-        : openingMessages[state.step];
-      if (openingStatus.textContent !== message) openingStatus.textContent = message;
-      if (initial) openingAction.focus();
+    function placeOpeningButton(button, label, bounds) {
+      if (button.getAttribute("aria-label") !== label) button.setAttribute("aria-label", label);
+      button.style.left = bounds.x * 100 + "%";
+      button.style.top = bounds.y * 100 + "%";
+      button.style.width = bounds.width * 100 + "%";
+      button.style.height = bounds.height * 100 + "%";
     }
-    openingAction.addEventListener("click", () => {
-      if (!player || !openingState || openingState.step === "wait") return;
-      if (openingState.step === "complete") {
-        openingPanel.hidden = true;
-        unityContainer.inert = false;
-        canvas.focus();
+    function renderOpening(state) {
+      if (state.step === "complete") {
+        openingControls.hidden = true;
+        unityFooter.hidden = false;
+        canvas.removeAttribute("aria-hidden");
+        canvas.focus({ preventScroll: true });
+        openingStatus.textContent = "프롤로그가 끝났습니다. 1장부터는 일반 조작으로 진행합니다.";
         return;
       }
-      player.SendMessage(openingState.target, "RunAccessibleOpeningAction", openingState.step);
-    });
+      const disabled = String(state.blocked);
+      if (openingAction.getAttribute("aria-disabled") !== disabled) openingAction.setAttribute("aria-disabled", disabled);
+      if (state.step === "wait") {
+        openingBooking.hidden = true;
+        return;
+      }
+      const initial = openingControls.hidden;
+      const choice = state.step === "choice";
+      placeOpeningButton(openingAction, choice ? state.choice : openingLabels[state.step], state.primary);
+      if (choice) placeOpeningButton(openingBooking, state.booking, state.alternative);
+      openingBooking.hidden = !choice;
+      openingControls.hidden = false;
+      if (initial) openingAction.focus({ preventScroll: true });
+      if (state.line > announcedLine && state.phrase) {
+        announcedLine = state.line;
+        openingStatus.textContent = state.phrase;
+      }
+    }
+    function activateOpening(action) {
+      if (!player || !openingState || openingState.blocked) return;
+      player.SendMessage(openingState.target, "RunAccessibleOpeningAction", action);
+    }
+    openingAction.addEventListener("click", () => activateOpening(openingState.step));
+    openingBooking.addEventListener("click", () => activateOpening("booking"));
     function showLoadError(message) {
       console.error(message);
       var status = document.querySelector("#loading-status");
@@ -132,7 +148,7 @@
       else console.warn(message);
     }
     var buildUrl = "Build";
-    var loaderUrl = buildUrl + "/WebAccessibility.loader.js?v=75e450c950bc8d43";
+    var loaderUrl = buildUrl + "/WebAccessibility.loader.js?v=092207a9c52386fc";
     var config = {
       arguments: [],
       dataUrl: buildUrl + "/WebAccessibility.data.unityweb",
@@ -154,7 +170,7 @@
     script.src = loaderUrl;
     script.onerror = () => showLoadError("Loader download failed");
     script.onload = async () => {
-        const manifest = {"dataUrl": [{"url": "Build/WebAccessibility.data.unityweb?v=df37ae2a3d5b5115", "bytes": 66064871}], "frameworkUrl": [{"url": "Build/WebAccessibility.framework.js.unityweb?v=5abf4eb9c28a36d2", "bytes": 76585}], "codeUrl": [{"url": "Build/WebAccessibility.wasm.unityweb?v=fb589b3aaac8725a", "bytes": 6077337}]};
+        const manifest = {"dataUrl": [{"url": "Build/WebAccessibility.data.unityweb?v=af07c8086c626086", "bytes": 66063824}], "frameworkUrl": [{"url": "Build/WebAccessibility.framework.js.unityweb?v=5abf4eb9c28a36d2", "bytes": 76585}], "codeUrl": [{"url": "Build/WebAccessibility.wasm.unityweb?v=a6cbad675c7aa922", "bytes": 6062453}]};
         const total = Object.values(manifest).flat().reduce((n,p)=>n+p.bytes,0);
         let received = 0;
         const blobs = [];
@@ -193,12 +209,16 @@
         blobs.forEach(url=>URL.revokeObjectURL(url)); document.querySelector("#unity-loading-bar").style.display = "none";
         document.querySelector("#unity-fullscreen-button").onclick = () => unityInstance.SetFullscreen(1);
         player = unityInstance;
+        unityContainer.inert = false;
         if (openingAccess.enabled && openingState) renderOpening(openingState);
-        if (!openingAccess.enabled) unityContainer.inert = false;
       }).catch(showLoadError);
     };
     function launch(accessible) {
       openingAccess.enabled = accessible;
+      if (accessible) {
+        canvas.setAttribute("aria-hidden", "true");
+        unityFooter.hidden = true;
+      }
       launchOptions.hidden = true;
       loadingBar.hidden = false;
       document.querySelector("#loading-title").focus();
