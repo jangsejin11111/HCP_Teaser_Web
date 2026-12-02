@@ -15,7 +15,7 @@
     button:focus-visible { outline: 2px solid #eae8e1; outline-offset: 4px; }
     #unity-loading-bar { position: fixed; inset: 0; z-index: 10; background: #080808; }
     .loading-content { position: absolute; left: 50%; top: 48%; transform: translate(-50%, -50%); width: min(80vw, 340px); text-align: center; }
-    h1 { margin: 0 0 42px; color: #ffffff; font: 700 clamp(28px, 5vw, 42px)/1.7 "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; letter-spacing: .12em; white-space: nowrap; }
+    h1 { margin: 0 0 42px; color: #ffffff; font: 400 18px/1.7 "Courier New", Courier, monospace; letter-spacing: .08em; white-space: nowrap; }
     #unity-progress-bar-empty { width: 100%; height: 2px; background: #30302d; }
     #unity-progress-bar-full { width: 0%; height: 100%; background: #ffffff; transition: width .2s linear; }
     #loading-status { min-height: 40px; margin-top: 18px; color: #ffffff; font: 12px/1.8 sans-serif; letter-spacing: .04em; }
@@ -34,7 +34,7 @@
   </div>
   <div id="unity-loading-bar">
     <div class="loading-content">
-      <h1>복제인간 시</h1>
+      <h1>loading ...</h1>
       <div id="unity-progress-bar-empty" aria-hidden="true"><div id="unity-progress-bar-full"></div></div>
       <div id="loading-status" role="status" aria-live="polite"></div>
     </div>
@@ -56,7 +56,7 @@
       else console.warn(message);
     }
     var buildUrl = "Build";
-    var loaderUrl = buildUrl + "/WebDeveloperLatest.loader.js?v=591a65aa2c4d2cf3";
+    var loaderUrl = buildUrl + "/WebDeveloperLatest.loader.js?v=9155cdd8679dc236";
     var config = {
       arguments: [],
       dataUrl: buildUrl + "/WebDeveloperLatest.data",
@@ -78,7 +78,7 @@
     script.src = loaderUrl;
     script.onerror = () => showLoadError("Loader download failed");
     script.onload = async () => {
-        const manifest = {"dataUrl": [{"url": "Build/WebDeveloperLatest.data.part0?v=c0d79eace5814130", "bytes": 67108864}, {"url": "Build/WebDeveloperLatest.data.part1?v=3e59dbd6e370f84e", "bytes": 67108864}, {"url": "Build/WebDeveloperLatest.data.part2?v=0f3fa1bd658bcc94", "bytes": 7590693}], "frameworkUrl": [{"url": "Build/WebDeveloperLatest.framework.js?v=e079f799189c6d7d", "bytes": 805558}], "codeUrl": [{"url": "Build/WebDeveloperLatest.wasm?v=d66da65447a0dcc8", "bytes": 45800055}]};
+        const manifest = {"dataUrl": [{"url": "Build/WebDeveloperLatest.data.part0?v=85d82ee85ada44d3", "bytes": 67108864}, {"url": "Build/WebDeveloperLatest.data.part1?v=3653bb04af94a148", "bytes": 67108864}, {"url": "Build/WebDeveloperLatest.data.part2?v=0fa75935693be285", "bytes": 15339512}], "frameworkUrl": [{"url": "Build/WebDeveloperLatest.framework.js?v=d9f4b99b49057668", "bytes": 816111}], "codeUrl": [{"url": "Build/WebDeveloperLatest.wasm?v=efba96814fd3c6b3", "bytes": 46397310}]};
         const total = Object.values(manifest).flat().reduce((n,p)=>n+p.bytes,0);
         let received = 0;
         const blobs = [];
