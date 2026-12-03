@@ -41,13 +41,14 @@
     .opening-hit { position: absolute; transform: translate(-50%, -50%); min-width: 44px; min-height: 44px; appearance: none; padding: 0; border: 0; background: transparent; pointer-events: auto; cursor: pointer; }
     .opening-hit:focus-visible { outline: 2px solid white; outline-offset: 2px; box-shadow: 0 0 0 6px black; }
     .opening-hit[aria-disabled="true"] { pointer-events: none; outline: none; box-shadow: none; }
-    #opening-status { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .screen-reader-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
     @media (prefers-reduced-motion: reduce) { #unity-progress-bar-full { transition: none; } }
   </style>
 </head>
 <body>
   <main id="launch-options" aria-label="시작 화면">
     <div class="launch-content">
+      <h1 id="launch-heading" class="screen-reader-only" tabindex="-1">게임 시작 화면. 화면 리더를 사용한다면 게임 시작, 음성해설 버전을 선택하세요.</h1>
       <button id="launch-standard" type="button">게임 시작</button>
       <div class="launch-audio">
         <button id="launch-accessible" type="button" aria-describedby="launch-screen-reader-hint">게임 시작 (음성해설 버전)</button>
@@ -69,7 +70,7 @@
     </div>
     <div id="unity-footer"><button id="unity-fullscreen-button" type="button">전체 화면</button></div>
   </div>
-  <div id="opening-status" role="status" aria-live="polite" aria-atomic="true"></div>
+  <div id="opening-status" class="screen-reader-only" role="status" aria-live="polite" aria-atomic="true"></div>
   <div id="unity-loading-bar" hidden>
     <div class="loading-content">
       <h1 id="loading-title" tabindex="-1" aria-label="복제인간 시 불러오는 중">loading ...</h1>
@@ -101,6 +102,10 @@
       "rice-walk": "마네킹까지 걷기",
       "rice-dialogue": "다음 대사",
       "rice-closing": "다음 문장"
+    };
+    const startCues = {
+      "start-morph": "시작 연출이 진행됩니다.",
+      "start-play": "글자가 플레이로 바뀌었습니다."
     };
     const riceCues = {
       // 2026-12-03 cue sheet: C1-01 + C1-02, C1-03c, C1-06, C1-17, C1-19a.
@@ -200,6 +205,7 @@
       if (nextScreen) openingStatus.textContent = state.cue || "";
     }
     function renderOpening(state) {
+      const changedStep = previousStep !== state.step;
       const returningFromGame = previousStep === "game" && state.step !== "game";
       const restartingOpening = returningFromGame ||
         (state.step === "breath" && previousStep !== "breath") ||
@@ -220,6 +226,12 @@
       gameRevision = 0;
       gameReading.hidden = gameDetails.hidden = true;
       gameActions.replaceChildren();
+      const startCue = startCues[state.step];
+      if (startCue) {
+        openingDialogue.hidden = openingAction.hidden = openingAlternative.hidden = true;
+        if (changedStep) openingStatus.textContent = startCue;
+        return;
+      }
       const cue = riceCues[state.step];
       if (cue && !announcedRiceCues.has(state.step)) {
         announcedRiceCues.add(state.step);
@@ -271,7 +283,7 @@
       else console.warn(message);
     }
     var buildUrl = "Build";
-    var loaderUrl = buildUrl + "/WebDeveloperLatest.loader.js?v=26f0cc63967996b2";
+    var loaderUrl = buildUrl + "/WebDeveloperLatest.loader.js?v=406f5c5cd4db7282";
     var config = {
       arguments: [],
       dataUrl: buildUrl + "/WebDeveloperLatest.data",
@@ -293,7 +305,7 @@
     script.src = loaderUrl;
     script.onerror = () => showLoadError("Loader download failed");
     script.onload = async () => {
-        const manifest = {"dataUrl": [{"url": "Build/WebDeveloperLatest.data.part0?v=cf1ab14e2104851f", "bytes": 67108864}, {"url": "Build/WebDeveloperLatest.data.part1?v=65c7dcf52b284866", "bytes": 67108864}, {"url": "Build/WebDeveloperLatest.data.part2?v=9d048db4a94b984e", "bytes": 16112532}], "frameworkUrl": [{"url": "Build/WebDeveloperLatest.framework.js?v=4f144e139c4dbf31", "bytes": 806161}], "codeUrl": [{"url": "Build/WebDeveloperLatest.wasm?v=70963c37feb65285", "bytes": 45830365}]};
+        const manifest = {"dataUrl": [{"url": "Build/WebDeveloperLatest.data.part0?v=571e6c8910cc57be", "bytes": 67108864}, {"url": "Build/WebDeveloperLatest.data.part1?v=65c7dcf52b284866", "bytes": 67108864}, {"url": "Build/WebDeveloperLatest.data.part2?v=b3282aeacf9d6bb2", "bytes": 16112616}], "frameworkUrl": [{"url": "Build/WebDeveloperLatest.framework.js?v=4f144e139c4dbf31", "bytes": 806161}], "codeUrl": [{"url": "Build/WebDeveloperLatest.wasm?v=966f59811388a0e8", "bytes": 45830480}]};
         const total = Object.values(manifest).flat().reduce((n,p)=>n+p.bytes,0);
         let received = 0;
         const blobs = [];
@@ -349,6 +361,9 @@
     }
     document.querySelector("#launch-accessible").addEventListener("click", () => launch(true));
     document.querySelector("#launch-standard").addEventListener("click", () => launch(false));
+    if (document.activeElement === document.body) {
+      document.querySelector("#launch-heading").focus({ preventScroll: true });
+    }
   </script>
 </body>
 </html>
