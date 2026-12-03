@@ -1789,6 +1789,15 @@ function dbg(text) {
 
   function _HCPBreathStop(){if(window.hcpBreath){window.hcpBreath.stop();window.hcpBreath=null;}}
 
+  function _HCP_OpeningAccessibilityEnabled() {
+      return window.HCPOpeningAccessibility && window.HCPOpeningAccessibility.enabled ? 1 : 0;
+    }
+
+  function _HCP_PublishOpeningAccessibility(state) {
+      if (window.HCPOpeningAccessibility)
+        window.HCPOpeningAccessibility.publish(JSON.parse(UTF8ToString(state)));
+    }
+
   function _HCP_Track(name, chapter) {
       try { if (window.HCPAnalytics) window.HCPAnalytics.track(UTF8ToString(name), chapter); } catch (_) {}
     }
@@ -16538,6 +16547,8 @@ var wasmImports = {
   "GetJSMemoryInfo": _GetJSMemoryInfo,
   "HCPBreathStart": _HCPBreathStart,
   "HCPBreathStop": _HCPBreathStop,
+  "HCP_OpeningAccessibilityEnabled": _HCP_OpeningAccessibilityEnabled,
+  "HCP_PublishOpeningAccessibility": _HCP_PublishOpeningAccessibility,
   "HCP_Track": _HCP_Track,
   "JS_Accelerometer_IsRunning": _JS_Accelerometer_IsRunning,
   "JS_Accelerometer_Start": _JS_Accelerometer_Start,

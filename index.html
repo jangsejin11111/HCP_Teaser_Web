@@ -9,6 +9,7 @@
     * { box-sizing: border-box; }
     html, body { margin: 0; width: 100%; height: 100%; background: #080808; color: #eae8e1; }
     #unity-container { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+    #unity-playfield { position: relative; }
     #unity-canvas { display: block; background: #080808; }
     #unity-footer { height: 36px; display: flex; align-items: center; justify-content: flex-end; }
     #unity-fullscreen-button, .retry { color: #bbb9b2; background: transparent; border: 1px solid #555; padding: 6px 12px; cursor: pointer; }
@@ -22,19 +23,56 @@
     #loading-status:empty { display: none; }
     #unity-warning { position: fixed; z-index: 20; top: 16px; left: 5%; width: 90%; color: #eee; font: 13px/1.6 sans-serif; }
     .unity-mobile { width: 100%; height: 100%; }
-    .unity-mobile #unity-canvas { width: 100%; height: 100%; }
+    .unity-mobile #unity-playfield, .unity-mobile #unity-canvas { width: 100%; height: 100%; }
     .unity-mobile #unity-footer { display: none; }
+    [hidden] { display: none !important; }
+    #launch-options { font: 16px/1.5 system-ui, sans-serif; }
+    #launch-options { position: fixed; inset: 0; z-index: 12; display: grid; place-items: center; overflow: auto; padding: 24px; background: #080808; }
+    .launch-content { display: grid; gap: 28px; width: min(100%, 350px); }
+    .launch-audio { display: grid; gap: 8px; }
+    #launch-options button { min-height: 44px; padding: 9px 14px; border: 1px solid #c9c5bc; border-radius: 0; background: #151515; color: #fff; font: inherit; cursor: pointer; }
+    #launch-screen-reader-hint { margin: 0; color: #c9c5bc; font-size: 14px; text-align: center; word-break: keep-all; }
+    #opening-controls { position: absolute; inset: 0; pointer-events: none; }
+    #opening-dialogue { position: absolute; transform: translate(-50%, -50%); }
+    #opening-dialogue > div { width: 100%; height: 100%; }
+    .game-reading { position: absolute; transform: translate(-50%, -50%); min-width: 44px; min-height: 44px; }
+    #game-reading > div { width: 100%; height: 100%; }
+    #opening-dialogue > div:focus-visible, #game-reading > div:focus-visible, #game-details:focus-visible { outline: 2px solid white; outline-offset: 2px; box-shadow: 0 0 0 6px black; }
+    .opening-hit { position: absolute; transform: translate(-50%, -50%); min-width: 44px; min-height: 44px; appearance: none; padding: 0; border: 0; background: transparent; pointer-events: auto; cursor: pointer; }
+    .opening-hit:focus-visible { outline: 2px solid white; outline-offset: 2px; box-shadow: 0 0 0 6px black; }
+    .opening-hit[aria-disabled="true"] { pointer-events: none; outline: none; box-shadow: none; }
+    #opening-status { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
     @media (prefers-reduced-motion: reduce) { #unity-progress-bar-full { transition: none; } }
   </style>
 </head>
 <body>
-  <div id="unity-container">
-    <canvas id="unity-canvas" width="960" height="600" tabindex="-1" aria-label="복제인간 시 게임"></canvas>
+  <main id="launch-options" aria-label="시작 화면">
+    <div class="launch-content">
+      <button id="launch-standard" type="button">게임 시작</button>
+      <div class="launch-audio">
+        <button id="launch-accessible" type="button" aria-describedby="launch-screen-reader-hint">게임 시작 (음성해설 버전)</button>
+        <p id="launch-screen-reader-hint">화면 읽기 기능(VoiceOver 등)을 켜 주세요.</p>
+      </div>
+    </div>
+  </main>
+  <div id="unity-container" inert>
+    <div id="unity-playfield">
+      <canvas id="unity-canvas" width="960" height="600" tabindex="-1" aria-label="복제인간 시 게임"></canvas>
+      <div id="opening-controls" hidden>
+        <div id="opening-dialogue" hidden></div>
+        <button id="opening-action" class="opening-hit" type="button"></button>
+        <button id="opening-alternative" class="opening-hit" type="button" hidden></button>
+        <div id="game-reading" class="game-reading" hidden></div>
+        <div id="game-details" class="game-reading" role="group" tabindex="0" hidden></div>
+        <div id="game-actions"></div>
+      </div>
+    </div>
     <div id="unity-footer"><button id="unity-fullscreen-button" type="button">전체 화면</button></div>
   </div>
-  <div id="unity-loading-bar">
+  <div id="opening-status" role="status" aria-live="polite" aria-atomic="true"></div>
+  <div id="unity-loading-bar" hidden>
     <div class="loading-content">
-      <h1>loading ...</h1>
+      <h1 id="loading-title" tabindex="-1" aria-label="복제인간 시 불러오는 중">loading ...</h1>
       <div id="unity-progress-bar-empty" aria-hidden="true"><div id="unity-progress-bar-full"></div></div>
       <div id="loading-status" role="status" aria-live="polite"></div>
     </div>
@@ -42,6 +80,183 @@
   <div id="unity-warning" role="alert"></div>
   <script>
     var canvas = document.querySelector("#unity-canvas");
+    const launchOptions = document.querySelector("#launch-options");
+    const unityContainer = document.querySelector("#unity-container");
+    const loadingBar = document.querySelector("#unity-loading-bar");
+    const unityFooter = document.querySelector("#unity-footer");
+    const openingControls = document.querySelector("#opening-controls");
+    const openingDialogue = document.querySelector("#opening-dialogue");
+    const openingStatus = document.querySelector("#opening-status");
+    const openingAction = document.querySelector("#opening-action");
+    const openingAlternative = document.querySelector("#opening-alternative");
+    const gameReading = document.querySelector("#game-reading");
+    const gameDetails = document.querySelector("#game-details");
+    const gameActions = document.querySelector("#game-actions");
+    let gameRevision = 0;
+    let previousStep;
+    const openingLabels = {
+      breath: "마이크 없이 시작",
+      next: "다음 문장",
+      duplicate: "복제",
+      "rice-walk": "마네킹까지 걷기",
+      "rice-dialogue": "다음 대사",
+      "rice-closing": "다음 문장"
+    };
+    const riceCues = {
+      // 2026-12-03 cue sheet: C1-01 + C1-02, C1-03c, C1-06, C1-17, C1-19a.
+      "rice-walk": "1장, 계단식 논에서. 하얀 바탕 위로 작은 글자들이 줄지어 쌓여, 층층이 논두렁을 이룹니다. 그 사이 좁은 길에 검은 두건을 쓴 작은 사람이 서 있습니다. 나입니다.",
+      "rice-arrival": "마네킹 앞에 도착했습니다. 새와 호흡이 이어집니다.",
+      "rice-night": "하늘이 어두워지고 밤이 됩니다. 논 한가운데 마네킹 하나가 서 있습니다.",
+      "rice-fall": "마네킹이 논길 위로 쓰러집니다.",
+      "rice-swarm": "새 떼가 몰려와 화면을 뒤덮습니다."
+    };
+    let openingState;
+    let player;
+    let announcedLine = 0;
+    let focusedRiceLine = 0;
+    let introducedRiceClosing = false;
+    const announcedRiceCues = new Set();
+    const openingAccess = window.HCPOpeningAccessibility = {
+      enabled: false,
+      publish(state) {
+        openingState = state;
+        if (player) renderOpening(state);
+      }
+    };
+    function placeOpeningTarget(element, bounds) {
+      element.style.left = bounds.x * 100 + "%";
+      element.style.top = bounds.y * 100 + "%";
+      element.style.width = bounds.width * 100 + "%";
+      element.style.height = bounds.height * 100 + "%";
+    }
+    function placeOpeningButton(button, label, bounds) {
+      if (button.getAttribute("aria-label") !== label) button.setAttribute("aria-label", label);
+      placeOpeningTarget(button, bounds);
+    }
+    function focusRiceDialogue(state) {
+      placeOpeningTarget(openingDialogue, state.dialogue);
+      if (!openingDialogue.hidden && state.line === focusedRiceLine) return;
+      focusedRiceLine = state.line;
+      openingDialogue.hidden = false;
+      const line = document.createElement("div");
+      line.tabIndex = 0;
+      line.setAttribute("role", "group");
+      if (state.step === "rice-closing" && !introducedRiceClosing) {
+        // C1-18 shares the first closing line's focus so its cue and the line play in order.
+        line.setAttribute("aria-label", "쓰러진 마네킹의 눈이 깜박입니다. " + state.phrase);
+        introducedRiceClosing = true;
+      } else line.setAttribute("aria-label", state.phrase);
+      openingDialogue.replaceChildren(line);
+      line.focus({ preventScroll: true });
+      openingStatus.textContent = "";
+    }
+    function renderGameScreen(state) {
+      openingControls.hidden = false;
+      const nextScreen = gameRevision !== state.revision;
+      gameRevision = state.revision;
+
+      if (state.reading) {
+        gameReading.hidden = false;
+        placeOpeningTarget(gameReading, state.bounds);
+        if (nextScreen) {
+          const line = document.createElement("div");
+          line.tabIndex = 0;
+          line.setAttribute("role", "group");
+          line.setAttribute("aria-label", state.reading);
+          gameReading.replaceChildren(line);
+          // Move focus before recycling action labels, as in the mannequin dialogue.
+          line.focus({ preventScroll: true });
+        }
+      } else gameReading.hidden = true;
+      openingDialogue.hidden = openingAction.hidden = openingAlternative.hidden = true;
+
+      gameDetails.hidden = !state.details;
+      if (state.details) {
+        const map = state.bounds;
+        placeOpeningTarget(gameDetails, { x: map.x, y: map.y - map.height * .30, width: map.width * .9, height: map.height * .25 });
+        if (nextScreen) gameDetails.setAttribute("aria-label", state.details);
+      }
+
+      const old = new Map(Array.from(gameActions.children, control => [control.dataset.action, control]));
+      for (const target of state.controls) {
+        const previous = old.get(target.id);
+        let control = previous;
+        if (!control) {
+          control = document.createElement(target.href ? "a" : "button");
+          control.className = "opening-hit";
+          control.dataset.action = target.id;
+          if (target.href) {
+            control.href = target.href;
+            control.target = "_blank";
+            control.rel = "noopener";
+          } else control.type = "button";
+          control.addEventListener("click", () => activateOpening(target.id));
+          gameActions.append(control);
+        }
+        placeOpeningButton(control, target.label, target.bounds);
+        old.delete(target.id);
+      }
+      for (const control of old.values()) control.remove();
+      if (nextScreen) openingStatus.textContent = state.cue || "";
+    }
+    function renderOpening(state) {
+      const returningFromGame = previousStep === "game" && state.step !== "game";
+      const restartingOpening = returningFromGame ||
+        (state.step === "breath" && previousStep !== "breath") ||
+        (state.step === "next" && state.line < announcedLine) ||
+        (state.step === "rice-walk" && previousStep !== "rice-walk" && announcedRiceCues.has("rice-walk"));
+      previousStep = state.step;
+      if (restartingOpening) {
+        announcedLine = focusedRiceLine = 0;
+        introducedRiceClosing = false;
+        announcedRiceCues.clear();
+        openingDialogue.hidden = true;
+        openingStatus.textContent = "";
+      }
+      if (state.step === "game") {
+        renderGameScreen(state);
+        return;
+      }
+      gameRevision = 0;
+      gameReading.hidden = gameDetails.hidden = true;
+      gameActions.replaceChildren();
+      const cue = riceCues[state.step];
+      if (cue && !announcedRiceCues.has(state.step)) {
+        announcedRiceCues.add(state.step);
+        openingStatus.textContent = cue;
+      }
+      const riceDialogue = state.step === "rice-dialogue" || state.step === "rice-choices" || state.step === "rice-closing";
+      const initial = openingControls.hidden || returningFromGame || openingAction.hidden;
+      if (riceDialogue) {
+        openingControls.hidden = false;
+        // Move focus off the reused action before it is relabeled as a choice.
+        // The line is announced by focus and comes before both choices in DOM order.
+        focusRiceDialogue(state);
+      } else openingDialogue.hidden = true;
+      const disabled = String(state.blocked);
+      if (openingAction.getAttribute("aria-disabled") !== disabled) openingAction.setAttribute("aria-disabled", disabled);
+      if (state.blocked && !openingLabels[state.step]) {
+        openingAlternative.hidden = true;
+        return;
+      }
+      placeOpeningButton(openingAction, state.choice || openingLabels[state.step], state.primary);
+      openingAction.hidden = false;
+      if (state.booking) placeOpeningButton(openingAlternative, state.booking, state.alternative);
+      if (!state.booking && document.activeElement === openingAlternative) openingAction.focus({ preventScroll: true });
+      openingAlternative.hidden = !state.booking;
+      openingControls.hidden = false;
+      if (initial && !riceDialogue) openingAction.focus({ preventScroll: true });
+      if (!riceDialogue && state.line > announcedLine && state.phrase) {
+        announcedLine = state.line;
+        openingStatus.textContent = state.phrase;
+      }
+    }
+    function activateOpening(action) {
+      if (!player || !openingState || openingState.blocked) return;
+      player.SendMessage(openingState.target, "RunAccessibleOpeningAction", action);
+    }
+    openingAction.addEventListener("click", () => activateOpening(openingState.step));
+    openingAlternative.addEventListener("click", () => activateOpening(openingState.step === "rice-choices" ? "rice-choice-two" : "booking"));
     function showLoadError(message) {
       console.error(message);
       var status = document.querySelector("#loading-status");
@@ -56,7 +271,7 @@
       else console.warn(message);
     }
     var buildUrl = "Build";
-    var loaderUrl = buildUrl + "/WebDeveloperLatest.loader.js?v=755e673484df2ed9";
+    var loaderUrl = buildUrl + "/WebDeveloperLatest.loader.js?v=26f0cc63967996b2";
     var config = {
       arguments: [],
       dataUrl: buildUrl + "/WebDeveloperLatest.data",
@@ -78,7 +293,7 @@
     script.src = loaderUrl;
     script.onerror = () => showLoadError("Loader download failed");
     script.onload = async () => {
-        const manifest = {"dataUrl": [{"url": "Build/WebDeveloperLatest.data.part0?v=00cec8d434a228fd", "bytes": 67108864}, {"url": "Build/WebDeveloperLatest.data.part1?v=91a7a8ca21f178bd", "bytes": 67108864}, {"url": "Build/WebDeveloperLatest.data.part2?v=5a1f53f5d0ec00a0", "bytes": 16089615}], "frameworkUrl": [{"url": "Build/WebDeveloperLatest.framework.js?v=e6c8e0e2c15da62f", "bytes": 805686}], "codeUrl": [{"url": "Build/WebDeveloperLatest.wasm?v=77585a958629ef8d", "bytes": 45789243}]};
+        const manifest = {"dataUrl": [{"url": "Build/WebDeveloperLatest.data.part0?v=cf1ab14e2104851f", "bytes": 67108864}, {"url": "Build/WebDeveloperLatest.data.part1?v=65c7dcf52b284866", "bytes": 67108864}, {"url": "Build/WebDeveloperLatest.data.part2?v=9d048db4a94b984e", "bytes": 16112532}], "frameworkUrl": [{"url": "Build/WebDeveloperLatest.framework.js?v=4f144e139c4dbf31", "bytes": 806161}], "codeUrl": [{"url": "Build/WebDeveloperLatest.wasm?v=70963c37feb65285", "bytes": 45830365}]};
         const total = Object.values(manifest).flat().reduce((n,p)=>n+p.bytes,0);
         let received = 0;
         const blobs = [];
@@ -116,9 +331,24 @@
       }).then((unityInstance) => {
         blobs.forEach(url=>URL.revokeObjectURL(url)); document.querySelector("#unity-loading-bar").style.display = "none";
         document.querySelector("#unity-fullscreen-button").onclick = () => unityInstance.SetFullscreen(1);
+        player = unityInstance;
+        unityContainer.inert = false;
+        if (openingAccess.enabled && openingState) renderOpening(openingState);
       }).catch(showLoadError);
     };
-    document.body.appendChild(script);
+    function launch(accessible) {
+      openingAccess.enabled = accessible;
+      if (accessible) {
+        canvas.setAttribute("aria-hidden", "true");
+        unityFooter.hidden = true;
+      }
+      launchOptions.hidden = true;
+      loadingBar.hidden = false;
+      document.querySelector("#loading-title").focus();
+      document.body.appendChild(script);
+    }
+    document.querySelector("#launch-accessible").addEventListener("click", () => launch(true));
+    document.querySelector("#launch-standard").addEventListener("click", () => launch(false));
   </script>
 </body>
 </html>
