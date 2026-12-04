@@ -17393,6 +17393,8 @@ var dynCall_ddiii = Module["dynCall_ddiii"] = createExportWrapper("dynCall_ddiii
 /** @type {function(...*):?} */
 var dynCall_viiifffi = Module["dynCall_viiifffi"] = createExportWrapper("dynCall_viiifffi");
 /** @type {function(...*):?} */
+var dynCall_viiiffffiii = Module["dynCall_viiiffffiii"] = createExportWrapper("dynCall_viiiffffiii");
+/** @type {function(...*):?} */
 var dynCall_vififi = Module["dynCall_vififi"] = createExportWrapper("dynCall_vififi");
 /** @type {function(...*):?} */
 var dynCall_viffffi = Module["dynCall_viffffi"] = createExportWrapper("dynCall_viffffi");

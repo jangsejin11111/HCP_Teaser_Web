@@ -41,6 +41,7 @@
     .opening-hit { position: absolute; transform: translate(-50%, -50%); min-width: 44px; min-height: 44px; appearance: none; padding: 0; border: 0; background: transparent; pointer-events: auto; cursor: pointer; }
     .opening-hit:focus-visible { outline: 2px solid white; outline-offset: 2px; box-shadow: 0 0 0 6px black; }
     .opening-hit[aria-disabled="true"] { pointer-events: none; outline: none; box-shadow: none; }
+    #read-full { position: absolute; right: 12px; top: max(12px, env(safe-area-inset-top)); min-height: 44px; padding: 6px 12px; color: white; background: black; border: 1px solid white; pointer-events: auto; }
     .screen-reader-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
     @media (prefers-reduced-motion: reduce) { #unity-progress-bar-full { transition: none; } }
   </style>
@@ -63,6 +64,7 @@
         <div id="opening-dialogue" hidden></div>
         <button id="opening-action" class="opening-hit" type="button"></button>
         <button id="opening-alternative" class="opening-hit" type="button" hidden></button>
+        <button id="read-full" type="button" hidden>프롤로그 전문 재생</button>
         <div id="game-reading" class="game-reading" hidden></div>
         <div id="game-details" class="game-reading" role="group" tabindex="0" hidden></div>
         <div id="game-actions"></div>
@@ -90,6 +92,7 @@
     const openingStatus = document.querySelector("#opening-status");
     const openingAction = document.querySelector("#opening-action");
     const openingAlternative = document.querySelector("#opening-alternative");
+    const readFull = document.querySelector("#read-full");
     const gameReading = document.querySelector("#game-reading");
     const gameDetails = document.querySelector("#game-details");
     const gameActions = document.querySelector("#game-actions");
@@ -98,18 +101,21 @@
     const openingLabels = {
       breath: "마이크 없이 시작",
       next: "다음 문장",
-      duplicate: "복제",
+      duplicate: "복제 자동 재생",
+      "prologue-end": "1장으로",
       "rice-walk": "마네킹까지 걷기",
       "rice-dialogue": "다음 대사",
       "rice-closing": "다음 문장"
     };
     const startCues = {
+      "prologue-title": "프롤로그.",
+      "rice-title": "1장, 계단식 논에서. 화면에는 ‘논’ 글자가 층층이 쌓여 계단식 논을 그려냅니다.",
       "start-morph": "시작 연출이 진행됩니다.",
       "start-play": "글자가 플레이로 바뀌었습니다."
     };
     const riceCues = {
       // 2026-12-03 cue sheet: C1-01 + C1-02, C1-03c, C1-06, C1-17, C1-19a.
-      "rice-walk": "1장, 계단식 논에서. 하얀 바탕 위로 작은 글자들이 줄지어 쌓여, 층층이 논두렁을 이룹니다. 그 사이 좁은 길에 검은 두건을 쓴 작은 사람이 서 있습니다. 나입니다.",
+      "rice-walk": "논두렁 사이 좁은 길에 검은 두건을 쓴 작은 사람이 서 있습니다. 나입니다.",
       "rice-arrival": "마네킹 앞에 도착했습니다. 새와 호흡이 이어집니다.",
       "rice-night": "하늘이 어두워지고 밤이 됩니다. 논 한가운데 마네킹 하나가 서 있습니다.",
       "rice-fall": "마네킹이 논길 위로 쓰러집니다.",
@@ -138,9 +144,18 @@
       if (button.getAttribute("aria-label") !== label) button.setAttribute("aria-label", label);
       placeOpeningTarget(button, bounds);
     }
+    function focusReadingLine(container, line) {
+      const previous = container.children[0];
+      container.append(line);
+      line.focus({ preventScroll: true });
+      if (previous) previous.remove();
+    }
     function focusRiceDialogue(state) {
       placeOpeningTarget(openingDialogue, state.dialogue);
       if (!openingDialogue.hidden && state.line === focusedRiceLine) return;
+      const keepNext = !openingDialogue.hidden && document.activeElement === openingAction &&
+        (state.step === "rice-dialogue" || state.step === "rice-closing") &&
+        openingAction.getAttribute("aria-label") === openingLabels[state.step];
       focusedRiceLine = state.line;
       openingDialogue.hidden = false;
       const line = document.createElement("div");
@@ -151,15 +166,22 @@
         line.setAttribute("aria-label", "쓰러진 마네킹의 눈이 깜박입니다. " + state.phrase);
         introducedRiceClosing = true;
       } else line.setAttribute("aria-label", state.phrase);
-      openingDialogue.replaceChildren(line);
-      line.focus({ preventScroll: true });
-      openingStatus.textContent = "";
+      if (keepNext) {
+        openingDialogue.replaceChildren(line);
+        openingStatus.textContent = line.getAttribute("aria-label");
+      } else {
+        focusReadingLine(openingDialogue, line);
+        openingStatus.textContent = "";
+      }
     }
     function renderGameScreen(state) {
       openingControls.hidden = false;
       const nextScreen = gameRevision !== state.revision;
       gameRevision = state.revision;
 
+      const active = document.activeElement;
+      const keepNext = active && active.dataset.action === "next-line" &&
+        state.controls.some(target => target.id === "next-line");
       if (state.reading) {
         gameReading.hidden = false;
         placeOpeningTarget(gameReading, state.bounds);
@@ -168,9 +190,8 @@
           line.tabIndex = 0;
           line.setAttribute("role", "group");
           line.setAttribute("aria-label", state.reading);
-          gameReading.replaceChildren(line);
-          // Move focus before recycling action labels, as in the mannequin dialogue.
-          line.focus({ preventScroll: true });
+          if (keepNext) gameReading.replaceChildren(line);
+          else focusReadingLine(gameReading, line);
         }
       } else gameReading.hidden = true;
       openingDialogue.hidden = openingAction.hidden = openingAlternative.hidden = true;
@@ -202,7 +223,7 @@
         old.delete(target.id);
       }
       for (const control of old.values()) control.remove();
-      if (nextScreen) openingStatus.textContent = state.cue || "";
+      if (nextScreen) openingStatus.textContent = (keepNext && state.reading) || state.cue || "";
     }
     function renderOpening(state) {
       const changedStep = previousStep !== state.step;
@@ -212,6 +233,8 @@
         (state.step === "next" && state.line < announcedLine) ||
         (state.step === "rice-walk" && previousStep !== "rice-walk" && announcedRiceCues.has("rice-walk"));
       previousStep = state.step;
+      const wasReadingFull = document.activeElement === readFull;
+      readFull.hidden = state.step !== "next" && state.step !== "duplicate";
       if (restartingOpening) {
         announcedLine = focusedRiceLine = 0;
         introducedRiceClosing = false;
@@ -245,28 +268,31 @@
         // The line is announced by focus and comes before both choices in DOM order.
         focusRiceDialogue(state);
       } else openingDialogue.hidden = true;
-      const disabled = String(state.blocked);
-      if (openingAction.getAttribute("aria-disabled") !== disabled) openingAction.setAttribute("aria-disabled", disabled);
       if (state.blocked && !openingLabels[state.step]) {
-        openingAlternative.hidden = true;
+        openingAction.hidden = openingAlternative.hidden = true;
         return;
       }
+      const disabled = String(state.blocked);
+      if (openingAction.getAttribute("aria-disabled") !== disabled) openingAction.setAttribute("aria-disabled", disabled);
       placeOpeningButton(openingAction, state.choice || openingLabels[state.step], state.primary);
       openingAction.hidden = false;
       if (state.booking) placeOpeningButton(openingAlternative, state.booking, state.alternative);
       if (!state.booking && document.activeElement === openingAlternative) openingAction.focus({ preventScroll: true });
       openingAlternative.hidden = !state.booking;
       openingControls.hidden = false;
-      if (initial && !riceDialogue) openingAction.focus({ preventScroll: true });
+      if ((initial || (wasReadingFull && readFull.hidden)) && !riceDialogue) openingAction.focus({ preventScroll: true });
       if (!riceDialogue && state.line > announcedLine && state.phrase) {
         announcedLine = state.line;
-        openingStatus.textContent = state.phrase;
+        openingStatus.textContent = state.step === "duplicate" && changedStep
+          ? state.phrase + ". ‘복제’ 글자에 상자가 생겼습니다. 복제 버튼을 누르면 이어지는 단어를 자동으로 읽습니다."
+          : state.phrase;
       }
     }
     function activateOpening(action) {
       if (!player || !openingState || openingState.blocked) return;
       player.SendMessage(openingState.target, "RunAccessibleOpeningAction", action);
     }
+    readFull.addEventListener("click", () => activateOpening("read-full"));
     openingAction.addEventListener("click", () => activateOpening(openingState.step));
     openingAlternative.addEventListener("click", () => activateOpening(openingState.step === "rice-choices" ? "rice-choice-two" : "booking"));
     function showLoadError(message) {
@@ -283,12 +309,12 @@
       else console.warn(message);
     }
     var buildUrl = "Build";
-    var loaderUrl = buildUrl + "/WebDeveloperLatest.loader.js?v=406f5c5cd4db7282";
+    var loaderUrl = buildUrl + "/WebMainDeveloper.loader.js?v=e76b3ec8f9e0b5a6";
     var config = {
       arguments: [],
-      dataUrl: buildUrl + "/WebDeveloperLatest.data",
-      frameworkUrl: buildUrl + "/WebDeveloperLatest.framework.js",
-      codeUrl: buildUrl + "/WebDeveloperLatest.wasm",
+      dataUrl: buildUrl + "/WebMainDeveloper.data",
+      frameworkUrl: buildUrl + "/WebMainDeveloper.framework.js",
+      codeUrl: buildUrl + "/WebMainDeveloper.wasm",
       streamingAssetsUrl: "StreamingAssets",
       companyName: "DefaultCompany",
       productName: "HCP_Teaser",
@@ -305,7 +331,7 @@
     script.src = loaderUrl;
     script.onerror = () => showLoadError("Loader download failed");
     script.onload = async () => {
-        const manifest = {"dataUrl": [{"url": "Build/WebDeveloperLatest.data.part0?v=571e6c8910cc57be", "bytes": 67108864}, {"url": "Build/WebDeveloperLatest.data.part1?v=65c7dcf52b284866", "bytes": 67108864}, {"url": "Build/WebDeveloperLatest.data.part2?v=b3282aeacf9d6bb2", "bytes": 16112616}], "frameworkUrl": [{"url": "Build/WebDeveloperLatest.framework.js?v=4f144e139c4dbf31", "bytes": 806161}], "codeUrl": [{"url": "Build/WebDeveloperLatest.wasm?v=966f59811388a0e8", "bytes": 45830480}]};
+        const manifest = {"dataUrl": [{"url": "Build/WebMainDeveloper.data.part0?v=ed0e36802152029c", "bytes": 67108864}, {"url": "Build/WebMainDeveloper.data.part1?v=5884886296f6cf9b", "bytes": 67108864}, {"url": "Build/WebMainDeveloper.data.part2?v=b6c403f63de78e9c", "bytes": 58799016}], "frameworkUrl": [{"url": "Build/WebMainDeveloper.framework.js?v=9fb414a8f227a459", "bytes": 806295}], "codeUrl": [{"url": "Build/WebMainDeveloper.wasm?v=1d93c79d3b133ebb", "bytes": 45853545}]};
         const total = Object.values(manifest).flat().reduce((n,p)=>n+p.bytes,0);
         let received = 0;
         const blobs = [];
