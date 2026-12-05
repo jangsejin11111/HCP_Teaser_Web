@@ -1,0 +1,85 @@
+@font-face {
+  font-family: "Noto Sans KR";
+  src: url("NotoSansKR-Variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --button-padding: 2px 8px 0;
+  --button-color: #111;
+  --button-background: #fff;
+}
+
+html, body, button, input, select, textarea, h1, h2, h3, p {
+  font-family: "Noto Sans KR", sans-serif;
+}
+
+/* Invisible .opening-hit controls remain aligned to the Unity hit regions. */
+button:not(.opening-hit), #unity-fullscreen-button, .retry, #read-full,
+#access-switch, #opening-action[data-play="true"] {
+  padding: var(--button-padding);
+  border: 0;
+  border-radius: 0;
+  background: var(--button-background);
+  color: var(--button-color);
+  line-height: 1;
+  text-align: left;
+  letter-spacing: normal;
+}
+
+#access-switch, #read-full { min-height: 44px; }
+
+#autoplay-controls {
+  position: absolute;
+  z-index: 1;
+  inset: env(safe-area-inset-top, 0px) 0 auto;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(4px, 2vw, 14px);
+  color: #fff;
+  font-size: 16px;
+}
+
+#autoplay-controls > * {
+  pointer-events: auto;
+  background: #080808;
+}
+
+#autoplay-controls button, #autoplay-controls select {
+  min-height: 44px;
+  padding: 4px 8px;
+  font-size: inherit;
+}
+#autoplay-controls button { background: var(--button-background); }
+
+@media (orientation: landscape) and (max-height: 440px) {
+  #autoplay-controls:not([hidden]) + #unity-playfield #play-options {
+    top: auto !important;
+    bottom: 4px;
+    width: calc(100% - 16px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+  }
+  #access-switch { flex-shrink: 0; }
+  #launch-screen-reader-hint { max-width: 28em; margin: 0; text-align: left; line-height: 1.35; }
+}
+
+#access-switch .switch-track { border-color: #111; }
+#access-switch .switch-track::before { background: #111; }
+#access-switch[aria-checked="true"] .switch-track::before { background: #fff; }
+
+#opening-action[data-play="true"] {
+  display: grid;
+  place-items: center;
+  min-width: 144px;
+  min-height: 52px;
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1;
+}
