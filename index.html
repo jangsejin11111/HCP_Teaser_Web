@@ -38,14 +38,6 @@
     .unity-mobile #unity-footer { display: none; }
     [hidden] { display: none !important; }
     #play-options { position: absolute; left: 50%; transform: translateX(-50%); width: min(90%, 340px); text-align: center; pointer-events: auto; font: 16px/1.5 "Noto Sans KR", sans-serif; }
-    #opening-action[data-play="true"] { animation: play-reveal .65s ease-out both; }
-    #play-options:not([hidden]) { animation: options-reveal .65s ease-out both; }
-    @keyframes play-reveal { from { opacity: 0; } }
-    @keyframes options-reveal { from { opacity: 0; } to { opacity: 1; } }
-    @media (prefers-reduced-motion: reduce) {
-      #opening-action[data-play="true"], #play-options:not([hidden]) { animation: none; }
-    }
-    #opening-action[data-play="true"]::after { content: "Play"; }
     #access-switch { appearance: none; -webkit-tap-highlight-color: transparent; padding: 4px 12px; background: transparent; color: white; border: 0; font: inherit; cursor: pointer; touch-action: pan-y; }
     .switch-track { display: inline-block; vertical-align: middle; width: 44px; height: 24px; margin: 0 6px; padding: 3px; border: 1px solid #ccc; border-radius: 12px; }
     .switch-track::before { display: block; content: ""; width: 16px; height: 16px; border-radius: 50%; background: white; }
@@ -88,7 +80,7 @@
         <button id="opening-alternative" class="opening-hit" type="button" hidden></button>
         <div id="play-options" hidden>
           <button id="access-switch" type="button" role="switch" aria-label="접근성 옵션" aria-checked="false">
-            접근성 옵션 <span class="switch-track" aria-hidden="true"></span><span id="access-value">끄기</span>
+            <span class="access-label">접근성 옵션 <span class="switch-track" aria-hidden="true"></span><span id="access-value">끄기</span></span>
           </button>
           <p id="launch-screen-reader-hint" hidden>VoiceOver 등 화면 읽기 기능을 켜 주세요. 화면 위에서 자동재생을 켜면 대사와 이동이 이어지고, 선택지에서는 기다립니다. 같은 버튼으로 멈출 수 있습니다.</p>
         </div>
@@ -354,9 +346,8 @@
       const reading = state.step === "game" ? state.reading : state.step === "rice-dialogue" ? state.phrase : "";
       if (choiceAnnouncement.textContent && !choiceConfirmation(reading)) choiceAnnouncement.textContent = "";
       playOptions.hidden = state.step !== "start-play";
-      openingAction.dataset.play = String(!playOptions.hidden);
       if (!playOptions.hidden) {
-        playOptions.style.top = "calc(" + (state.primary.y * 100) + "% + 58px)";
+        playOptions.style.top = "calc(" + ((state.primary.y + state.primary.height / 2) * 100) + "% + 10px)";
       }
       const changedStep = previousStep !== state.step;
       if (state.step !== "rice-dialogue" && state.step !== "rice-choices") riceNext = openingAction;
@@ -534,7 +525,7 @@
       else console.warn(message);
     }
     var buildUrl = "Build";
-    var loaderUrl = buildUrl + "/Web.loader.js?v=31d57e5e992bafff";
+    var loaderUrl = buildUrl + "/Web.loader.js?v=1c9f1b77bf2a080b";
     var config = {
       arguments: [],
       dataUrl: buildUrl + "/Web.data",
@@ -556,7 +547,7 @@
     script.src = loaderUrl;
     script.onerror = () => showLoadError("Loader download failed");
     script.onload = async () => {
-        const manifest = {"dataUrl": [{"url": "Build/Web.data.part0?v=81fb338957811f75", "bytes": 67108864}, {"url": "Build/Web.data.part1?v=8530736b7ead2613", "bytes": 67108864}, {"url": "Build/Web.data.part2?v=72e67c81ae1eb2f5", "bytes": 64159242}], "frameworkUrl": [{"url": "Build/Web.framework.js?v=9fb414a8f227a459", "bytes": 806295}], "codeUrl": [{"url": "Build/Web.wasm?v=a76a7c53e7cb6207", "bytes": 45850078}]};
+        const manifest = {"dataUrl": [{"url": "Build/Web.data.part0?v=0a047c8baf18de34", "bytes": 67108864}, {"url": "Build/Web.data.part1?v=8530736b7ead2613", "bytes": 67108864}, {"url": "Build/Web.data.part2?v=2e7c04d6357b00f0", "bytes": 64159410}], "frameworkUrl": [{"url": "Build/Web.framework.js?v=000622cc262ad3cc", "bytes": 806484}], "codeUrl": [{"url": "Build/Web.wasm?v=c4f08f95fd8e1af7", "bytes": 45850710}]};
         const total = Object.values(manifest).flat().reduce((n,p)=>n+p.bytes,0);
         let received = 0;
         const blobs = [];

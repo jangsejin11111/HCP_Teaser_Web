@@ -1793,6 +1793,10 @@ function dbg(text) {
       return window.HCPOpeningAccessibility && window.HCPOpeningAccessibility.enabled ? 1 : 0;
     }
 
+  function _HCP_OpeningReducedMotion() {
+      return window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : 0;
+    }
+
   function _HCP_PublishOpeningAccessibility(state) {
       if (window.HCPOpeningAccessibility)
         window.HCPOpeningAccessibility.publish(JSON.parse(UTF8ToString(state)));
@@ -16548,6 +16552,7 @@ var wasmImports = {
   "HCPBreathStart": _HCPBreathStart,
   "HCPBreathStop": _HCPBreathStop,
   "HCP_OpeningAccessibilityEnabled": _HCP_OpeningAccessibilityEnabled,
+  "HCP_OpeningReducedMotion": _HCP_OpeningReducedMotion,
   "HCP_PublishOpeningAccessibility": _HCP_PublishOpeningAccessibility,
   "HCP_Track": _HCP_Track,
   "JS_Accelerometer_IsRunning": _JS_Accelerometer_IsRunning,
