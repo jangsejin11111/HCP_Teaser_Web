@@ -18,7 +18,7 @@
     #unity-loading-bar { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; overflow: hidden; background: #000; color: #fff; }
     #unity-loading-bar::before { content: ""; position: absolute; inset: 0; background: repeating-conic-gradient(#fff 0 25%, #000 0 50%) 0 0 / 3px 3px; animation: boot-noise 2.4s steps(1, end) infinite; }
     .loading-content { position: relative; display: grid; justify-items: center; gap: 20px; padding: 24px; background: #000; text-align: center; }
-    #loading-title { margin: 0; font: 400 18px/1.5 monospace; }
+    #loading-title { margin: 0; font: 400 13px/1.5 monospace; }
     #load-progress { appearance: none; width: 128px; height: 3px; border: 0; background: #000; color: #fff; }
     #load-progress::-webkit-progress-bar { background: #000; }
     #load-progress::-webkit-progress-value { background: #fff; }
@@ -547,7 +547,7 @@
     script.src = loaderUrl;
     script.onerror = () => showLoadError("Loader download failed");
     script.onload = async () => {
-        const manifest = {"dataUrl": [{"url": "Build/Web.data.part0?v=8a123164c7886eca", "bytes": 67108864}, {"url": "Build/Web.data.part1?v=6eb7845509c4d47f", "bytes": 67108864}, {"url": "Build/Web.data.part2?v=a2d3ad09ca466d7e", "bytes": 64103321}], "frameworkUrl": [{"url": "Build/Web.framework.js?v=000622cc262ad3cc", "bytes": 806484}], "codeUrl": [{"url": "Build/Web.wasm?v=0e1a19493ccb1c81", "bytes": 45851215}]};
+        const manifest = {"dataUrl": [{"url": "Build/Web.data.part0?v=b2e8309bb2ca0349", "bytes": 67108864}, {"url": "Build/Web.data.part1?v=f62e0003aab30d73", "bytes": 67108864}, {"url": "Build/Web.data.part2?v=753cf3f2f0ba70de", "bytes": 64082789}], "frameworkUrl": [{"url": "Build/Web.framework.js?v=000622cc262ad3cc", "bytes": 806484}], "codeUrl": [{"url": "Build/Web.wasm?v=166425d526619802", "bytes": 45851215}]};
         const total = Object.values(manifest).flat().reduce((n,p)=>n+p.bytes,0);
         let received = 0;
         const blobs = [];
